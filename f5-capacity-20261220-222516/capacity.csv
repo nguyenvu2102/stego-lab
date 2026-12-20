@@ -1,0 +1,5 @@
+image,width,height,cover_nzAC,encoder_limit_bytes,max_payload_bytes,max_payload_bits,max_bpp,max_bpnzAC,next_payload_bytes,next_status
+camera,512,512,109446,10741,10741,85928,0.32778931,0.78511777,10742,capacity_exceeded
+brick,512,512,73260,6975,6975,55800,0.21286011,0.76167076,6976,capacity_exceeded
+grass,512,512,171205,21288,21288,170304,0.64965820,0.99473730,21289,capacity_exceeded
+gravel,512,512,177289,18069,18069,144552,0.55142212,0.81534669,18070,capacity_exceeded

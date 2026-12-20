@@ -1,0 +1,192 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stego Lab · Theo dấu một bit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#142e44;font:16px/1.5 "Segoe UI",sans-serif}
+header,nav,.row,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{background:#132c41;color:white;padding:15px 5%}header b{font-size:21px}header a{color:#a2f4e5}main{width:min(1180px,94%);margin:22px auto}
+button,select,input,.btn{padding:9px 14px;border:1px solid #bed0d6;border-radius:9px;font:600 15px "Segoe UI",sans-serif;background:white;color:#185860;cursor:pointer}
+a{color:#00695f;font-weight:600;text-decoration:none}button:hover,.btn:hover{border-color:#047971}button:disabled{opacity:.46;cursor:default}
+nav{gap:4px}nav button{flex:1;background:transparent;border:none;white-space:nowrap}nav .on,.primary{background:#006b63;color:white}
+section,footer{padding:20px 24px;background:white;border:1px solid #d7e1e7;border-radius:16px;margin:14px 0}
+h1{font-size:25px;line-height:1.25;margin:0 0 8px}p{margin:6px 0 14px}small,figcaption{font-size:14px;color:#4e6474}
+.grid,.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin:15px 0}
+figure{margin:0;min-width:0}figure a{float:right}figure img{display:block;width:100%;height:100%;object-fit:contain}
+.frame{height:172px;background:#edf2f5;border-radius:9px;display:grid;place-items:center;overflow:hidden}figcaption{padding:6px 0;font-weight:600}
+.map{height:160px;width:160px;position:relative;cursor:crosshair}.map img{image-rendering:pixelated}.mark{position:absolute;outline:2px solid #ffb400;box-shadow:0 0 0 3px #112b40;pointer-events:none}
+.stats div{background:#eff5f6;padding:12px;border-radius:10px}.stats b{display:block;font-size:20px}
+aside{background:#e6f6f0;border-left:4px solid #008372;padding:12px 16px;margin-top:12px;border-radius:6px}
+.warn{background:#fff1e8;border-color:#e06031}code{letter-spacing:2px;overflow-wrap:anywhere;font-size:17px}
+.push{margin-left:auto}input[type=file]{display:none}input[type=number]{width:92px}input[type=range]{padding:0;accent-color:#006b63}
+#status{color:#963321}footer{padding:14px 20px}.file{overflow-wrap:anywhere;max-width:260px}#trace{margin-top:14px}#trace p{margin:8px 0}
+@media(max-width:700px){section{padding:14px}nav button{font-size:13px;padding:7px}.grid,.stats{grid-template-columns:1fr 1fr;gap:8px}.map{height:124px;width:124px}.frame{height:135px}h1{font-size:21px}.stats b{font-size:16px}body{font-size:15px}}
+</style>
+<header><b>Stego Lab</b> / Theo dấu một bit <a class="push" href="/benchmark" target="_blank">Benchmark riêng ↗</a></header>
+<main>
+<nav id="steps"></nav>
+<section id="setup"><h1>1. Ảnh nào mang tin? Tin cần giấu là gì?</h1>
+<p>Ảnh trường là vật mang. Phần cần lấy lại là các điểm đen trắng của logo. Chọn ảnh khác hoặc dùng hai ảnh mẫu bên dưới.</p>
+<div class="row"><label class="btn file"><input id="photo" type="file" accept="image/*"><span id="photoName">Đổi ảnh trường</span></label>
+<label class="btn file"><input id="logo" type="file" accept="image/*"><span id="logoName">Đổi logo</span></label>
+<label>Logo <select id="side"><option>64</option><option>48</option><option>32</option></select> px</label>
+<select id="method" aria-label="Thuật toán"><option>DCT-QIM</option><option>DWT-QIM</option><option>DFT-QIM</option></select></div>
+<div id="inputs" class="grid"></div>
+<aside>Hãy dự đoán trước khi chạy. Nếu ảnh trường nhìn gần như cũ, liệu từng bit của logo có còn nguyên?</aside></section>
+<div id="status" role="status"></div>
+<section id="work" hidden>
+<div class="row"><b id="tag"></b><button class="push" onclick="go(1)">Đổi đầu vào</button></div>
+<div id="scene"></div>
+<div class="row" id="pick"><label>Bit số <input type="number" id="idx" min="1" value="1"></label><button id="black">Tìm bit 0</button><button id="white">Tìm bit 1</button><button id="bad">Tìm bit sai</button><button id="good">Tìm bit đúng</button><button id="fresh">Lỗi mới do JPEG</button></div>
+<div id="trace"></div>
+<div id="compress" class="row" hidden style="margin-top:16px"><label>Chất lượng JPEG <input id="quality" type="range" min="1" max="100" value="75"> <output id="q">75</output></label>
+<button onclick="setQ(90)">90</button><button onclick="setQ(75)">75</button><button onclick="setQ(50)">50</button><button id="again" onclick="go(5)">Nén lại từ ảnh nhúng</button></div>
+</section>
+<footer><button id="back">← Quay lại</button><button onclick="location.reload()">Bắt đầu lại</button><button class="primary push" id="next">Tạo chuỗi bit →</button></footer>
+</main>
+<style>[hidden]{display:none!important}</style>
+<script>
+const $=id=>document.getElementById(id)
+const names=['Đầu vào','Tạo bit','Nhúng','Đọc trực tiếp','Nén JPEG','Đọc sau nén']
+const actions=['Tạo chuỗi bit','Nhúng vào ảnh','Trích xuất từ PNG','Nén ảnh nhúng','Đọc lại từ JPEG','So sánh benchmark']
+let stage=1,max=1,i=0,d,opts={},busy=false,quality=75
+const fmt=x=>Number(x).toLocaleString('vi-VN',{maximumFractionDigits:4})
+const stats=items=>'<div class="stats">'+items.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'
+function pic(k,title,map=false){
+ const url=d.images[k], img='<img alt="'+title+'" src="'+url+'">'
+ return '<figure><div class="frame">'+(map?'<div class="map" onclick="point(event,this)">'+img+'<span class="mark"></span></div>':img)+'</div><figcaption><a download="'+k+(k==='jpeg'?'.jpg':'.png')+'" href="'+url+'">Tải ↓</a>'+title+'</figcaption></figure>'
+}
+function point(e,el){
+ const r=el.getBoundingClientRect(),n=+opts.side
+ select(Math.floor((e.clientY-r.top)*n/r.height)*n+Math.floor((e.clientX-r.left)*n/r.width))
+}
+function select(v){
+ i=Math.min(d.bits.length-1,Math.max(0,Math.round(v)||0));trace()
+}
+function find(fn){
+ for(let j=1;j<=d.bits.length;j++){
+ const k=(i+j)%d.bits.length
+ if(fn(k)){select(k);return}
+ }
+}
+function setQ(q){
+ $('quality').value=$('q').value=q
+ $('again').textContent='Nén lại từ ảnh nhúng · Q'+q
+ if(stage>=5) $('next').disabled=+q!==quality
+}
+function trace(){
+ const n=+opts.side,b=d.bits[i],row=Math.floor(i/n),col=i%n
+ $('idx').value=i+1
+ document.querySelectorAll('.mark').forEach(el=>Object.assign(el.style,{width:100/n+'%',height:100/n+'%',left:100*col/n+'%',top:100*row/n+'%'}))
+ let html='<b>Logo · hàng '+(row+1)+', cột '+(col+1)+'</b> &nbsp; Mức xám '+d.levels[i]+(b?' ≥ 128 → trắng':' < 128 → đen')+' → <b>bit '+b+'</b>'
+ if(stage===2){
+ const start=Math.floor(i/8)*8,byte=d.bits.slice(start,start+8)
+ html+='<p>Byte số '+(start/8+1)+' &nbsp; <code>'+byte.map((v,j)=>start+j===i?'<mark>'+v+'</mark>':v).join('')+'</code> = '+parseInt(byte.join(''),2)+'. Mỗi nhóm 8 điểm tạo thành 1 byte.</p>'
+ }else{
+ const [r,c,u,v]=d.loc[i],x=d.before[i],z=d.target[i]
+ if(stage===3&&opts.method==='DCT-QIM'){
+ document.querySelectorAll('#scene img').forEach(img=>{
+   const draw=()=>{
+     if(!img.isConnected||!img.naturalWidth)return
+     const f=img.parentElement
+     f.style.position='relative'
+     f.querySelector('.mark')?.remove()
+     const scale=Math.min(f.clientWidth/d.width,f.clientHeight/d.height)
+     const box=document.createElement('span')
+     box.className='mark'
+     Object.assign(box.style,{left:((f.clientWidth-d.width*scale)/2+c*8*scale)+'px',top:((f.clientHeight-d.height*scale)/2+r*8*scale)+'px',width:8*scale+'px',height:8*scale+'px'})
+     f.append(box)
+   }
+   img.onload=draw;draw()
+ })
+ }
+ const location=opts.method==='DCT-QIM'?'Khối 8 × 8 ở hàng '+(r+1)+', cột '+(c+1)+', hệ số DCT ('+u+', '+v+')':opts.method==='DWT-QIM'?'Dải chi tiết chéo Haar, chỉ số ('+r+', '+c+')':'Phần thực của hệ số Fourier ('+r+', '+c+') và điểm liên hợp đối xứng'
+ html+='<p>'+location+'.</p>'
+ if(stage===3)html+=stats([['Hệ số ban đầu',fmt(x)],['Chỉ số '+(b?'lẻ':'chẵn')+' gần nhất',z/8],['Hệ số đích',z/8+' × 8 = '+z]])+'<aside>Bit '+b+' yêu cầu chỉ số '+(b?'lẻ':'chẵn')+'. Chọn bội của 8 gần '+fmt(x)+' nhất thỏa điều kiện này. Biến đổi ngược phân bố thay đổi lên các điểm ảnh. Khi lưu ảnh 8 bit, mức xám được làm tròn và giới hạn trong 0–255.</aside>'
+ else{
+ const a=d.after||d.clean,j=a.indices[i],out=a.bits[i],fail=out!==b
+ html+=stats([['Đích khi nhúng',z],['Đọc từ PNG',fmt(d.clean.values[i])],...(d.after?[['Đọc từ JPEG',fmt(a.values[i])]]:[]),['Chỉ số đọc',j+' → bit '+out]])
+ html+='<aside class="'+(fail?'warn':'')+'">Làm tròn '+fmt(a.values[i])+' / 8 được '+j+' ('+(out?'lẻ':'chẵn')+'). Đọc ra '+out+', cần '+b+' → <b>'+(fail?'SAI':'ĐÚNG')+'</b>. '
+ if(d.after)html+=d.clean.bits[i]!==out?(fail?'Sau JPEG, chỉ số đổi tính chẵn lẻ nên bit đang đúng bị sai.':'Bit sai từ PNG tình cờ trở về giá trị đúng sau JPEG.'):(fail?'Bit này đã sai trước nén.':'Tính chẵn lẻ vẫn giữ nguyên sau nén.')
+ else html+=fail?'Lỗi đã xuất hiện trước JPEG. Việc tái tạo và lưu điểm ảnh làm chỉ số đổi tính chẵn lẻ.':'Bộ đọc lấy đúng bit từ hệ số của ảnh nhúng.'
+ html+='</aside>'
+ }
+ }
+ $('trace').innerHTML=html
+}
+function render(){
+ const s=stage
+ $('steps').replaceChildren(...names.map((name,k)=>{let b=document.createElement('button');b.textContent=(k+1)+' · '+name;b.disabled=k>=max;b.className=s===k+1?'on':'';b.onclick=()=>go(k+1);return b}))
+ $('setup').hidden=s!==1;$('work').hidden=s===1;$('back').disabled=s===1;$('next').disabled=false
+ $('next').textContent=actions[s-1]+' →'
+ if(s===1){
+ $('inputs').innerHTML=pic('photo','Ảnh gốc')+pic('cover','Ảnh nền xám · '+d.width+' × '+d.height)+pic('logo','Logo cần giấu')
+ return
+ }
+ const n=d.bits.length,a=d.after||d.clean
+ $('tag').textContent=opts.method+' · '+opts.side+' × '+opts.side+' · '+fmt(n)+' bit'
+ $('idx').max=n
+ $('pick').hidden=$('trace').hidden=s===5
+ $('compress').hidden=s<4;$('again').hidden=s===4
+ if(s>=5)setQ(quality)
+ $('bad').hidden=$('good').hidden=!a
+ $('bad').disabled=!a?.errors
+ $('good').disabled=a?.errors===n
+ $('fresh').hidden=s!==6
+ const fresh=d.after?d.bits.filter((b,k)=>b===d.clean.bits[k]&&b!==d.after.bits[k]).length:0
+ $('fresh').disabled=!fresh
+ const grid=(...pics)=>'<div class="grid">'+pics.join('')+'</div>'
+ const secret=pic('secret','Logo nhị phân',true)
+ let html=''
+ if(s===2)html='<h1>2. Biến logo thành chuỗi 0 và 1</h1><p>Thu logo vào khung vuông, chuyển sang xám rồi so với ngưỡng 128. Đọc từ trái sang phải, từ trên xuống dưới. Bấm vào logo để chọn điểm cần theo dõi.</p>'+grid(pic('logo','Logo gốc'),pic('levels','Mức xám',true),secret)+stats([['Thông điệp',n/8+' byte'],['Mật độ',fmt(n/(d.width*d.height))+' bpp'],['Số bit 1',fmt(d.bits.filter(Boolean).length)]])
+ if(s===3)html='<h1>3. Ghi bit vào hệ số biến đổi</h1><p>Mỗi bit được gán một vị trí bằng cùng quy tắc giả ngẫu nhiên ở hai đầu. Chỉ số chẵn biểu diễn 0, lẻ biểu diễn 1. Bản đồ bên phải phóng đại độ lệch để thấy nơi ảnh thay đổi.</p>'+grid(pic('cover','Nền'),pic('stego','PNG mang tin'),pic('diff','|Nền − PNG| × 32'))+'<p><b>'+fmt(d.changed)+' / '+fmt(d.width*d.height)+'</b> điểm ảnh thay đổi. Sai lệch lớn nhất '+d.peak+' mức xám · PSNR '+fmt(d.psnr)+' dB · SSIM '+fmt(d.ssim)+'.</p>'
+ if(s===4||s===6){
+ const k=s===4?'clean':'after'
+ html='<h1>'+(s===4?'4. Đọc lại trước khi nén':'6. Đọc lại sau JPEG '+quality)+'</h1><p>Bộ đọc dùng ảnh nhận, quy tắc chọn hệ số và độ dài. Logo nhị phân dùng để đối chiếu. Màu đỏ là điểm sai. Bấm vào bản đồ hoặc tìm một bit để xem phép tính.</p>'+grid(secret,...(s===6?[pic('clean','Đọc từ PNG',true)]:[]),pic(k,s===4?'Đọc từ PNG':'Đọc từ JPEG',true),pic(k+'Map','Vị trí bit sai',true))+stats([['Số bit đúng',fmt(n-a.errors)+' / '+fmt(n)],['BER',fmt(100*a.errors/n)+'%'],['Khôi phục nguyên vẹn',a.errors?'Không · '+fmt(a.errors)+' lỗi':'Có · 0 lỗi']])
+ if(s===6)html+='<p>PNG sai '+d.clean.errors+' bit. JPEG làm sai thêm <b>'+fresh+'</b> bit và làm '+(d.clean.errors+fresh-a.errors)+' bit sai trở lại đúng. Tổng sau nén <b>'+a.errors+' bit sai</b>.</p>'
+ }
+ if(s===5)html='<h1>5. Nén ảnh mang tin ở JPEG '+quality+'</h1><p>JPEG chia ảnh thành các khối, biến đổi DCT và làm tròn hệ số theo bảng lượng tử. Chất lượng thấp thường làm mất nhiều chi tiết hơn. Mỗi lần thử đều bắt đầu từ PNG mang tin.</p>'+grid(pic('stego','Trước nén'),pic('jpeg','Sau nén · '+fmt(d.jpegBytes)+' byte'),pic('jdiff','|PNG − JPEG| × 8'))+'<aside>'+fmt(d.jchanged)+' điểm ảnh thay đổi. Một điểm ảnh đổi giá trị chưa chắc làm sai bit. Hãy đọc lại để kiểm tra tính chẵn lẻ của chỉ số.</aside>'
+ $('scene').innerHTML=html
+ if(s!==5)trace()
+}
+function read(k){
+ const file=$(k).files[0]
+ if(!file)return null
+ return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=()=>no(Error('Không đọc được tệp'));f.readAsDataURL(file)})
+}
+async function go(s){
+ if(busy)return
+ busy=true;$('status').textContent='Đang xử lý…'
+ $('setup').inert=true
+ try{
+ if(s===1){
+ opts={photo:await read('photo'),logo:await read('logo'),side:$('side').value,method:$('method').value}
+ max=1;i=(!opts.photo&&!opts.logo&&opts.method==='DCT-QIM'&&+opts.side===64)?152:0
+ }
+ if(s===5){quality=+$('quality').value;max=5}
+ const res=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...opts,quality,stage:s})})
+ if(!res.ok)throw Error(await res.text())
+ d=await res.json();stage=s;max=Math.max(max,s)
+ $('status').textContent='';render()
+ }catch(e){$('status').textContent=e.message}
+ finally{busy=false;$('setup').inert=false}
+}
+$('idx').onchange=e=>select(+e.target.value-1)
+$('black').onclick=()=>find(k=>!d.bits[k])
+$('white').onclick=()=>find(k=>d.bits[k])
+$('bad').onclick=()=>find(k=>(d.after||d.clean).bits[k]!==d.bits[k])
+$('good').onclick=()=>find(k=>(d.after||d.clean).bits[k]===d.bits[k])
+$('fresh').onclick=()=>find(k=>d.clean.bits[k]===d.bits[k]&&d.after.bits[k]!==d.bits[k])
+$('quality').oninput=e=>setQ(e.target.value)
+$('back').onclick=()=>go(stage-1)
+$('next').onclick=()=>{
+ if(stage===6){
+ try{sessionStorage.setItem('demoOptions',JSON.stringify({...opts,quality}))}
+ catch{ $('status').textContent='Ảnh quá lớn để chuyển qua bộ nhớ trình duyệt. Mở Benchmark riêng và chọn lại ảnh.';return }
+ location.href='/benchmark'
+ }else go(stage+1)
+}
+$('setup').onchange=e=>{
+ if(e.target.files&&e.target.files.length)$(e.target.id+'Name').textContent=e.target.files[0].name
+ go(1)
+}
+window.addEventListener('resize',()=>{if(stage===3)trace()})
+go(1)
+</script></html>

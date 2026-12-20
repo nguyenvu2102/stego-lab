@@ -1,3 +1,7 @@
+## Demo HUST
+
+Mở start-demo.cmd trên Windows. [Hướng dẫn từng bước](HUONG-DAN-DEMO.md). Ảnh demo nằm ở images to demo/, kết quả ở demo-results/. Bộ benchmark bốn ảnh nằm ở metric-run/.
+
 # Chạy lại thí nghiệm giấu tin trên ảnh
 
 Thí nghiệm dùng bốn ảnh xám 512 × 512 từ scikit-image (`camera`, `brick`, `grass`, `gravel`), ba tải nhị phân (164, 328, 655 byte) và bốn phương pháp (DCT–QIM, DWT–QIM, DFT–QIM, F5). Mỗi ảnh stego được trích tải trực tiếp và trích lại sau khi chuyển hoặc nén lại thành JPEG tại Q = 90, 75, 50. Tổng cộng có 48 ảnh stego và 192 lượt trích.
@@ -84,3 +88,39 @@ Bỏ `--f5-cli` và đối số đi kèm để chạy ba phương pháp QIM. Cá
 ROC-AUC khoảng 0,5 tương ứng với phân hạng ngẫu nhiên. Độ lệch chuẩn mô tả dao động giữa các fold. Kết quả áp dụng cho bộ phân loại, nguồn ảnh và tiền xử lý này.
 
 Các bài báo mô tả dữ liệu và bài thi NTIRE. [Agustsson và Timofte, NTIRE 2017](https://openaccess.thecvf.com/content_cvpr_2017_workshops/w12/papers/Agustsson_NTIRE_2017_Challenge_CVPR_2017_paper.pdf) · [Timofte và cộng sự, NTIRE 2018](https://openaccess.thecvf.com/content_cvpr_2018_workshops/papers/w13/Timofte_NTIRE_2018_Challenge_CVPR_2018_paper.pdf)
+
+## Đo sức chứa tối đa và bpnzAC cho F5
+
+Từ `E:\HUST\DFIR`, chọn thư mục của phép đo MSE, PSNR, SSIM và BER có bốn ảnh `*-q95.jpg` trong `covers/`. Dùng lại các tệp JPEG gốc của phép đo đó. Script yêu cầu Node.js và `f5stegojs` 0.1.2.
+
+```powershell
+Set-Location 'E:\HUST\DFIR'
+$pilot = '.\stego-lab\metric-run'
+$pkgDir = Join-Path $env:TEMP 'hust-dfir-f5stegojs-012'
+$f5Pkg = Join-Path $pkgDir 'node_modules/f5stegojs'
+if (-not (Test-Path (Join-Path $f5Pkg 'package.json'))) {
+    npm.cmd install --prefix $pkgDir --prefer-offline --ignore-scripts --no-audit --no-fund --save-exact f5stegojs@0.1.2
+    if ($LASTEXITCODE -ne 0) { throw 'Khong cai duoc f5stegojs.' }
+}
+$capDir = '.\stego-lab\f5-capacity-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+node .\stego-lab\f5-capacity.cjs $pilot $capDir $f5Pkg
+```
+
+Script lấy giới hạn của bộ mã hóa ở chế độ mặc định, trừ hai byte trường độ dài trong phiên bản 0.1.2, rồi thử các độ dài giảm dần trên từng ảnh. Tải thử là các tiền tố của cùng một chuỗi byte xác định. Một lượt thành công khi tải trích từ JPEG stego khớp từng byte với đầu vào. Phép đo dùng cùng mật khẩu thử nghiệm như pilot và trích trực tiếp từ ảnh stego.
+
+```powershell
+Import-Csv (Join-Path $capDir 'capacity.csv') |
+    Format-Table image, cover_nzAC, max_payload_bytes, max_bpp, max_bpnzAC, next_status
+Import-Csv (Join-Path $capDir 'pilot-bpnzac.csv') |
+    Where-Object { $_.target_bpp -eq '0.010' } |
+    Format-Table image, payload_bytes, cover_nzAC, bpnzAC
+```
+
+- `capacity.csv` ghi tải lớn nhất khôi phục chính xác trên từng ảnh và trạng thái khi thử thêm một byte. `attempts.csv` ghi từng lượt thử. Các tệp `*-max-stego.jpg` và `*-max-payload.bin` lưu mẫu tại điểm đạt giới hạn.
+- `pilot-bpnzac.csv` quy đổi từng tải 164, 328 và 655 byte đã dùng trong báo cáo. Công thức là `8 × số byte tải / nzAC của ảnh mang`. `nzAC` đếm các hệ số AC đã lượng tử hóa khác 0 của ảnh JPEG mang trước khi nhúng, gồm cả hệ số ±1 và bỏ DC của mỗi khối 8 × 8.
+- Khi viết báo cáo, gọi kết quả là *maximum verified payload under the tested configuration*. Giá trị gắn với các ảnh JPEG Q = 95, tải thử, khóa thử, phiên bản thư viện và chế độ nhúng mặc định.
+
+## Số liệu thực nghiệm
+
+- [Chất lượng ảnh và BER](metric-run/summary.csv), [kết quả ROC-AUC](detection-run/summary.csv)
+- [Sức chứa F5](f5-capacity-20261220-222516/capacity.csv), [bpnzAC theo tải](f5-capacity-20261220-222516/pilot-bpnzac.csv) và [ảnh mẫu ở tải tối đa](f5-capacity-20261220-222516/)
