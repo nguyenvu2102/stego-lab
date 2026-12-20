@@ -1,52 +1,101 @@
-<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stego Lab · Nhóm 5</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f1f4f8;color:#132c44;font:15px/1.45 "Segoe UI",sans-serif}header{background:#10293e;color:white;padding:17px 5%;display:flex;align-items:center;gap:14px}header strong{font-size:20px}header span{margin-left:auto;color:#a5e5dc}main{max-width:1330px;margin:24px auto;padding:0 3%}h1{font-size:28px;margin:0}h2{font-size:18px;margin:0}small,p,summary{color:#50657a}p{margin:5px 0 15px}section,.box{background:white;border:1px solid #dce4ec;border-radius:14px;padding:18px;margin:14px 0}button,select,.pick,a{font:inherit;cursor:pointer;border-radius:8px;padding:9px 14px;background:white;color:#125d63;border:1px solid #bdd1db;font-weight:600;text-decoration:none}button.active,#run{background:#006b64;color:white;border-color:#006b64}button:disabled{opacity:.5;cursor:wait}input[type=file]{display:none}input{accent-color:#006b64}label{font-weight:600}.flex{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.push{margin-left:auto}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:14px 0}figure{margin:0;min-width:0}figure img{width:100%;height:145px;object-fit:contain;background:#edf1f5;display:block;border-radius:8px}figcaption{margin:6px 0;font-weight:600}figure a{padding:0;border:0;float:right;font-size:13px}.logos{display:grid;grid-template-columns:repeat(3,1fr) 1.5fr;gap:15px}.logos img{height:108px;image-rendering:pixelated}.result{border-radius:10px;background:#e6f5f1;padding:15px}.result b{display:block;font-size:26px;color:#006b64}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;margin:12px 0}td,th{padding:10px;border-bottom:1px solid #e2e8ed}th{font-size:13px;color:#4c6275}td:first-child,th:first-child{text-align:left}tr.sel{background:#e6f5f1}tbody tr{cursor:pointer}tbody tr:hover{background:#edf2fa}summary{cursor:pointer;font-weight:600}#status{color:#a04518;margin-top:7px}#config{gap:15px}#config .pick{max-width:230px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}details{margin-top:12px}output{font-weight:bold}#notes{font-size:14px} @media(max-width:800px){.grid,.logos{grid-template-columns:1fr 1fr}.push{margin:0}h1{font-size:23px}header span{font-size:12px}section{padding:12px}}@media(max-width:500px){.grid{grid-template-columns:1fr}.logos{grid-template-columns:1fr 1fr}figure img{height:120px}}
-</style>
-<header><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#65d6c0" stroke-width="2"><path d="M2 10L16 3L30 10L16 17Z M2 16L16 23L30 16 M2 22L16 29L30 22"/></svg><strong>Stego Lab</strong><span>NHÓM 05 &nbsp; / &nbsp; MIỀN BIẾN ĐỔI</span></header>
-<main><a href="/">← Demo từng bước</a><h1>So sánh thuật toán</h1><p>Chọn ảnh, nhúng logo nhị phân rồi kiểm tra những bit còn nguyên sau khi nén JPEG.</p>
-<section><div id="config" class="flex">
-<label class="pick"><span id="photoName">Ảnh gốc · HUST</span><input type="file" id="photo" accept="image/*"></label>
-<label class="pick"><span id="logoName">Logo · HUST</span><input type="file" id="logo" accept="image/*"></label>
-<label>Logo <select id="side"><option>64</option><option>48</option><option>32</option></select> px</label>
-<label>JPEG <input id="quality" type="range" min="1" max="100" value="75"> <output id="qval">75</output></label>
-<button id="run" class="push">Chạy benchmark</button><button id="reset">Đặt lại</button></div>
-<div role="status" id="status"></div>
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Stego Lab · So sánh thuật toán</title>
+  <link rel="stylesheet" href="/lab.css">
+</head>
+<body class="benchmark">
+<a class="skip" href="#main">Chuyển đến nội dung</a>
+<header>
+  <div class="topbar">
+    <a class="brand" href="/" translate="no">Stego Lab</a>
+    <nav class="site-nav" aria-label="Điều hướng chính">
+      <a href="/">Demo từng bước</a>
+      <a href="/benchmark" aria-current="page">Benchmark</a>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <div class="hero">
+    <h1>So sánh thuật toán</h1>
+    <p>Đo chất lượng ảnh, thời gian xử lý và tỉ lệ lỗi bit sau khi nén JPEG trên cùng bộ ảnh.</p>
+  </div>
+  <section aria-labelledby="config-title">
+    <h2 id="config-title">Thiết lập benchmark</h2>
+    <div id="config">
+      <div class="fields">
+        <div class="field">
+          <label for="photo">Ảnh mang tin</label>
+          <input type="file" id="photo" name="photo" accept="image/*" aria-describedby="photoName">
+          <small id="photoName">Mặc định · Ảnh trường HUST</small>
+        </div>
+        <div class="field">
+          <label for="logo">Logo cần giấu</label>
+          <input type="file" id="logo" name="logo" accept="image/*" aria-describedby="logoName">
+          <small id="logoName">Mặc định · Logo HUST</small>
+        </div>
+        <div class="field">
+          <label for="side">Kích thước logo</label>
+          <select id="side" name="side"><option value="64">64 px</option><option value="48">48 px</option><option value="32">32 px</option></select>
+        </div>
+        <div class="field">
+          <label for="quality">Chất lượng JPEG</label>
+          <div class="row"><input id="quality" name="quality" type="range" min="1" max="100" value="75"> <output id="qval" for="quality">75</output></div>
+        </div>
+      </div>
+      <div class="row"><button id="run" class="primary">Chạy benchmark</button><button id="reset">Đặt lại</button></div>
+    </div>
+    <div role="status" id="status"></div>
 <div id="view" hidden>
 <details><summary>Ảnh đầu vào trước khi chuẩn hóa</summary><div id="raw" class="grid"></div></details>
-<hr style="border:0;border-top:1px solid #dde5ed;margin:18px 0">
-<div class="flex"><div id="methods" class="flex"></div><select id="channel" class="push" aria-label="Kênh truyền"></select></div>
+<hr>
+<div class="flex"><div id="methods" class="flex"></div><select id="channel" name="channel" class="push" aria-label="Kênh truyền"></select></div>
 <div id="pictures" class="grid"></div><div class="logos" id="logos"></div>
 <details><summary>Bản đồ sai khác giữa ảnh gốc và ảnh nhúng ×32</summary><div id="diff" class="grid"></div></details>
 </div></section>
 <section id="panel" hidden><div class="flex"><h2 id="caption"></h2><button id="csv" class="push">Tải CSV · mọi kênh</button></div>
-<div class="scroll"><table><thead><tr><th>Thuật toán</th><th>MSE</th><th>PSNR (dB)</th><th>SSIM</th><th>PSNR nhận</th><th>Nhúng (ms)</th><th>Đọc (ms)</th><th>BER (%)</th><th>Đúng toàn bộ</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p id="meta"></p><small>MSE, PSNR và SSIM so với ảnh nền ngay sau nhúng. PSNR nhận tính sau kênh truyền. Thời gian là trung vị 5 lượt. F5 tính cả khởi động Node và đọc ghi tệp. Chọn một hàng để xem ảnh.</small>
+<div class="scroll" tabindex="0" role="region" aria-labelledby="caption"><table><thead><tr><th>Thuật toán</th><th>MSE</th><th>PSNR (dB)</th><th>SSIM</th><th>PSNR nhận</th><th>Nhúng (ms)</th><th>Đọc (ms)</th><th>BER (%)</th><th>Đúng toàn bộ</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="meta"></p><small>MSE, PSNR và SSIM so với ảnh nền ngay sau nhúng. PSNR nhận tính sau kênh truyền. Thời gian là trung vị 5 lượt. F5 tính cả khởi động Node và đọc ghi tệp. Chọn thuật toán trong bảng để xem ảnh.</small>
 <p id="notes"></p>
 <details><summary>Đối chiếu dung lượng F5 trên 4 ảnh mẫu của nhóm</summary>
 <p>Giới hạn nhúng khôi phục đúng trên JPEG 95, theo capacity.csv của nhóm. Các số liệu này chỉ áp dụng cho bốn ảnh mẫu.</p>
-<div class="scroll"><table><tr><th>Ảnh mẫu</th><th>camera</th><th>brick</th><th>grass</th><th>gravel</th></tr><tr><td>Dung lượng (byte)</td><td>10.741</td><td>6.975</td><td>21.288</td><td>18.069</td></tr></table></div></details></section></main>
+<div class="scroll" tabindex="0" role="region" aria-label="Bảng dung lượng F5"><table><tr><th>Ảnh mẫu</th><th>camera</th><th>brick</th><th>grass</th><th>gravel</th></tr><tr><td>Dung lượng (byte)</td><td>10.741</td><td>6.975</td><td>21.288</td><td>18.069</td></tr></table></div></details></section></main>
 <script>
 const $=id=>document.getElementById(id)
 let data,method='DCT-QIM'
 const label=q=>q?'JPEG '+q:'Giữ nguyên'
 function pic(k,t){
  const u=data.images[k]
- return '<figure>'+(u?'<img alt="'+t+'" src="'+u+'">':'Không đọc được thông điệp')+'<figcaption>'+(u?'<a download="'+k+(u.startsWith('data:image/jpeg')?'.jpg':'.png')+'" href="'+u+'">Tải ↓</a>':'')+t+'</figcaption></figure>'
+ const preview=u?'<img alt="'+t+'" width="512" height="216" src="'+u+'">':'<small>Không đọc được thông điệp</small>'
+ const download=u?'<a aria-label="Tải '+t+'" download="'+k+(u.startsWith('data:image/jpeg')?'.jpg':'.png')+'" href="'+u+'">Tải ↓</a>':''
+ return '<figure><div class="frame">'+preview+'</div><figcaption>'+t+download+'</figcaption></figure>'
 }
 function show(){
  const q=+$('channel').value, rows=data.rows.filter(r=>r.q===q), r=rows.find(r=>r.method===method), key=method+'-'+q
  $('methods').replaceChildren()
  for(const item of rows){
   const b=document.createElement('button');b.textContent=item.method;b.className=item===r?'active':''
-  b.onclick=()=>{method=item.method;show()};$('methods').append(b)
+  b.setAttribute('aria-pressed', String(item===r))
+  b.onclick=()=>{method=item.method;show();$('methods').querySelector('.active').focus()}
+  $('methods').append(b)
  }
- $('pictures').innerHTML=pic(method==='F5'?'cover95':'cover','01 · Ảnh nền')+pic(method,'02 · Sau nhúng')+pic(q?key:method,'03 · '+label(q))
+ $('pictures').innerHTML=pic(method==='F5'?'cover95':'cover','Ảnh nền')+pic(method,'Sau nhúng')+pic(q?key:method,label(q))
  $('logos').innerHTML=pic('secret','Logo nhị phân')+pic(method+'-0-logo','Đọc trực tiếp')+pic(key+'-logo','Đọc sau truyền')+'<div class="result">Tỉ lệ lỗi bit<b>'+(r.errors===null?'—':r.ber_pct+'%')+'</b>'+(r.errors===null?'Lỗi giải mã hoặc sai độ dài':r.errors+' / '+r.bits+' bit sai')+'</div>'
  $('diff').innerHTML=pic(method+'-diff','Sai khác tuyệt đối ×32')
  $('caption').textContent='So sánh · '+label(q)
- $('rows').innerHTML=rows.map(a=>'<tr class="'+(a===r?'sel':'')+'">'+[a.method,a.mse,a.psnr,a.ssim,a.received_psnr,a.embed_ms,a.extract_ms,a.ber_pct,a.exact?'Có':'Không'].map(v=>'<td>'+(v??'—')+'</td>').join('')+'</tr>').join('')
- Array.from($('rows').children).forEach((tr,i)=>tr.onclick=()=>{method=rows[i].method;show()})
+ $('rows').innerHTML=rows.map(a=>'<tr class="'+(a===r?'sel':'')+'"><td><button aria-pressed="'+(a===r)+'">'+a.method+'</button></td>'+[a.mse,a.psnr,a.ssim,a.received_psnr,a.embed_ms,a.extract_ms,a.ber_pct,a.exact?'Có':'Không'].map(v=>'<td>'+(v??'—')+'</td>').join('')+'</tr>').join('')
+ Array.from($('rows').rows).forEach((row,i)=>{
+  const button=row.querySelector('button')
+  row.onclick=event=>{
+   const keepFocus=event.target===button
+   method=rows[i].method
+   show()
+   if(keepFocus)$('rows').querySelector('[aria-pressed="true"]').focus()
+  }
+ })
  $('meta').textContent=data.size+' px · '+r.bits/8+' byte · '+r.bpp+' bpp · '+data.engine
 }
 function read(id){
@@ -70,7 +119,7 @@ async function run(){
  $('view').hidden=$('panel').hidden=false
  $('status').textContent=''
  show()
- }catch(e){$('status').textContent='Lỗi · '+e.message}
+ }catch(e){$('status').textContent='Benchmark gặp lỗi. Kiểm tra ảnh đầu vào rồi chạy lại. '+e.message}
  finally{controls.forEach(x=>x.disabled=false)}
 }
 $('csv').onclick=()=>{
@@ -97,4 +146,6 @@ if(fromDemo){
  if(fromDemo.logo)$('logoName').textContent='Logo từ demo'
 }
 run()
-</script></html>
+</script>
+</body>
+</html>

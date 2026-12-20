@@ -10,6 +10,11 @@ from PIL import Image, ImageOps
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT/'images to demo'
 CLI = Path(os.getenv('F5_CLI', Path(tempfile.gettempdir())/'hust-dfir-f5stegojs-012/node_modules/f5stegojs/bin/f5stego'))
+PAGES = {
+    '/': ('demo.html', 'text/html'),
+    '/benchmark': ('dashboard.html', 'text/html'),
+    '/lab.css': ('lab.css', 'text/css'),
+}
 METHODS = ['DCT-QIM','DWT-QIM','DFT-QIM']
 try:
     from benchmark import transform_channel as original
@@ -249,9 +254,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self):
-        if self.path not in ('/','/benchmark'):
+        if self.path not in PAGES:
             return self.send_error(404)
-        self.reply((ROOT/('demo.html' if self.path=='/' else 'dashboard.html')).read_bytes(),'text/html')
+        filename, mime = PAGES[self.path]
+        self.reply((ROOT/filename).read_bytes(), mime)
     def do_POST(self):
         n = int(self.headers.get('Content-Length',0))
         if self.path!='/run' or n>24000000 or self.headers.get('Content-Type')!='application/json' or self.headers.get('Origin')!='http://127.0.0.1:'+str(self.server.server_port):
