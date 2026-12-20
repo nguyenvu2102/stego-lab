@@ -1,3 +1,13 @@
+## Demo HUST
+
+Trên Windows, mở `start-demo.cmd` nếu lệnh `python` đã có trong PATH. Nếu dùng `uv`, chạy lệnh sau trong thư mục repo.
+
+```powershell
+uv run --no-project --python 3.12 --with numpy --with pillow dashboard.py
+```
+
+Xem [hướng dẫn từng bước](HUONG-DAN-DEMO.md). Ảnh demo nằm trong `images to demo/`, kết quả trong `demo-results/` và benchmark bốn ảnh trong `metric-run/`.
+
 # Chạy lại thí nghiệm giấu tin trên ảnh
 
 Thí nghiệm dùng bốn ảnh xám 512 × 512 từ scikit-image (`camera`, `brick`, `grass`, `gravel`), ba tải nhị phân (164, 328, 655 byte) và bốn phương pháp (DCT–QIM, DWT–QIM, DFT–QIM, F5). Mỗi ảnh stego được trích tải trực tiếp và trích lại sau khi chuyển hoặc nén lại thành JPEG tại Q = 90, 75, 50. Tổng cộng có 48 ảnh stego và 192 lượt trích.

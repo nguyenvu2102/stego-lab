@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Stego Lab · So sánh thuật toán</title>
+  <link rel="stylesheet" href="/lab.css">
+</head>
+<body class="benchmark">
+<a class="skip" href="#main">Chuyển đến nội dung</a>
+<header>
+  <div class="topbar">
+    <a class="brand" href="/" translate="no">Stego Lab</a>
+    <nav class="site-nav" aria-label="Điều hướng chính">
+      <a href="/">Demo từng bước</a>
+      <a href="/benchmark" aria-current="page">Benchmark</a>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <div class="hero">
+    <h1>So sánh thuật toán</h1>
+    <p>Đo chất lượng ảnh, thời gian xử lý và tỉ lệ lỗi bit sau khi nén JPEG trên cùng bộ ảnh.</p>
+  </div>
+  <section aria-labelledby="config-title">
+    <h2 id="config-title">Thiết lập benchmark</h2>
+    <div id="config">
+      <div class="fields">
+        <div class="field">
+          <label for="photo">Ảnh mang tin</label>
+          <input type="file" id="photo" name="photo" accept="image/*" aria-describedby="photoName">
+          <small id="photoName">Mặc định · Ảnh trường HUST</small>
+        </div>
+        <div class="field">
+          <label for="logo">Logo cần giấu</label>
+          <input type="file" id="logo" name="logo" accept="image/*" aria-describedby="logoName">
+          <small id="logoName">Mặc định · Logo HUST</small>
+        </div>
+        <div class="field">
+          <label for="side">Kích thước logo</label>
+          <select id="side" name="side"><option value="64">64 px</option><option value="48">48 px</option><option value="32">32 px</option></select>
+        </div>
+        <div class="field">
+          <label for="quality">Chất lượng JPEG</label>
+          <div class="row"><input id="quality" name="quality" type="range" min="1" max="100" value="75"> <output id="qval" for="quality">75</output></div>
+        </div>
+      </div>
+      <div class="row"><button id="run" class="primary">Chạy benchmark</button><button id="reset">Đặt lại</button></div>
+    </div>
+    <div role="status" id="status"></div>
+<div id="view" hidden>
+<details><summary>Ảnh đầu vào trước khi chuẩn hóa</summary><div id="raw" class="grid"></div></details>
+<hr>
+<div class="flex"><div id="methods" class="flex"></div><select id="channel" name="channel" class="push" aria-label="Kênh truyền"></select></div>
+<div id="pictures" class="grid"></div><div class="logos" id="logos"></div>
+<details><summary>Bản đồ sai khác giữa ảnh gốc và ảnh nhúng ×32</summary><div id="diff" class="grid"></div></details>
+</div></section>
+<section id="panel" hidden><div class="flex"><h2 id="caption"></h2><button id="csv" class="push">Tải CSV · mọi kênh</button></div>
+<div class="scroll" tabindex="0" role="region" aria-labelledby="caption"><table><thead><tr><th>Thuật toán</th><th>MSE</th><th>PSNR (dB)</th><th>SSIM</th><th>PSNR nhận</th><th>Nhúng (ms)</th><th>Đọc (ms)</th><th>BER (%)</th><th>Đúng toàn bộ</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="meta"></p><small>MSE, PSNR và SSIM so với ảnh nền ngay sau nhúng. PSNR nhận tính sau kênh truyền. Thời gian là trung vị 5 lượt. F5 tính cả khởi động Node và đọc ghi tệp. Chọn thuật toán trong bảng để xem ảnh.</small>
+<p id="notes"></p>
+<details><summary>Đối chiếu dung lượng F5 trên 4 ảnh mẫu của nhóm</summary>
+<p>Giới hạn nhúng khôi phục đúng trên JPEG 95, theo capacity.csv của nhóm. Các số liệu này chỉ áp dụng cho bốn ảnh mẫu.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Bảng dung lượng F5"><table><tr><th>Ảnh mẫu</th><th>camera</th><th>brick</th><th>grass</th><th>gravel</th></tr><tr><td>Dung lượng (byte)</td><td>10.741</td><td>6.975</td><td>21.288</td><td>18.069</td></tr></table></div></details></section></main>
+<script>
+const $=id=>document.getElementById(id)
+let data,method='DCT-QIM'
+const label=q=>q?'JPEG '+q:'Giữ nguyên'
+function pic(k,t){
+ const u=data.images[k]
+ const preview=u?'<img alt="'+t+'" width="512" height="216" src="'+u+'">':'<small>Không đọc được thông điệp</small>'
+ const download=u?'<a aria-label="Tải '+t+'" download="'+k+(u.startsWith('data:image/jpeg')?'.jpg':'.png')+'" href="'+u+'">Tải ↓</a>':''
+ return '<figure><div class="frame">'+preview+'</div><figcaption>'+t+download+'</figcaption></figure>'
+}
+function show(){
+ const q=+$('channel').value, rows=data.rows.filter(r=>r.q===q), r=rows.find(r=>r.method===method), key=method+'-'+q
+ $('methods').replaceChildren()
+ for(const item of rows){
+  const b=document.createElement('button');b.textContent=item.method;b.className=item===r?'active':''
+  b.setAttribute('aria-pressed', String(item===r))
+  b.onclick=()=>{method=item.method;show();$('methods').querySelector('.active').focus()}
+  $('methods').append(b)
+ }
+ $('pictures').innerHTML=pic(method==='F5'?'cover95':'cover','Ảnh nền')+pic(method,'Sau nhúng')+pic(q?key:method,label(q))
+ $('logos').innerHTML=pic('secret','Logo nhị phân')+pic(method+'-0-logo','Đọc trực tiếp')+pic(key+'-logo','Đọc sau truyền')+'<div class="result">Tỉ lệ lỗi bit<b>'+(r.errors===null?'—':r.ber_pct+'%')+'</b>'+(r.errors===null?'Lỗi giải mã hoặc sai độ dài':r.errors+' / '+r.bits+' bit sai')+'</div>'
+ $('diff').innerHTML=pic(method+'-diff','Sai khác tuyệt đối ×32')
+ $('caption').textContent='So sánh · '+label(q)
+ $('rows').innerHTML=rows.map(a=>'<tr class="'+(a===r?'sel':'')+'"><td><button aria-pressed="'+(a===r)+'">'+a.method+'</button></td>'+[a.mse,a.psnr,a.ssim,a.received_psnr,a.embed_ms,a.extract_ms,a.ber_pct,a.exact?'Có':'Không'].map(v=>'<td>'+(v??'—')+'</td>').join('')+'</tr>').join('')
+ Array.from($('rows').rows).forEach((row,i)=>{
+  const button=row.querySelector('button')
+  row.onclick=event=>{
+   const keepFocus=event.target===button
+   method=rows[i].method
+   show()
+   if(keepFocus)$('rows').querySelector('[aria-pressed="true"]').focus()
+  }
+ })
+ $('meta').textContent=data.size+' px · '+r.bits/8+' byte · '+r.bpp+' bpp · '+data.engine
+}
+function read(id){
+ const file=$(id).files[0]
+ if(!file)return fromDemo?.[id]||null
+ return new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(Error('Không đọc được ảnh'));reader.readAsDataURL(file)})
+}
+async function run(){
+ $('status').textContent='Đang đo thời gian nhúng và trích xuất…'
+ const controls=document.querySelectorAll('#config input,#config button,#config select')
+ controls.forEach(x=>x.disabled=true)
+ try{
+ const res=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:await read('photo'),logo:await read('logo'),side:$('side').value,quality:$('quality').value})})
+ if(!res.ok)throw Error(await res.text())
+ data=await res.json()
+ $('channel').replaceChildren(...Array.from(new Set(data.rows.map(r=>r.q)),q=>new Option(label(q),q)))
+ $('channel').value=data.quality
+ if(!data.rows.some(x=>x.method===method)) method='DCT-QIM'
+ $('raw').innerHTML=pic('photo','Ảnh gốc')+pic('logo','Logo gốc')
+ $('notes').textContent=data.notes.join(' ')
+ $('view').hidden=$('panel').hidden=false
+ $('status').textContent=''
+ show()
+ }catch(e){$('status').textContent='Benchmark gặp lỗi. Kiểm tra ảnh đầu vào rồi chạy lại. '+e.message}
+ finally{controls.forEach(x=>x.disabled=false)}
+}
+$('csv').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([[Object.keys(data.rows[0]),...data.rows.map(Object.values)].map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}))
+ a.download='stego-benchmark.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
+}
+$('channel').onchange=show
+$('run').onclick=run
+$('reset').onclick=()=>location.reload()
+$('config').oninput=()=>{
+ $('qval').value=$('quality').value
+ for(const k of ['photo','logo'])if($(k).files.length)$(k+'Name').textContent=$(k).files[0].name
+ $('status').textContent='Thông số đã thay đổi. Bấm Chạy benchmark để cập nhật.'
+ $('view').hidden=$('panel').hidden=true
+}
+const fromDemo=JSON.parse(sessionStorage.getItem('demoOptions')||'null')
+sessionStorage.removeItem('demoOptions')
+if(fromDemo){
+ $('side').value=fromDemo.side
+ $('quality').value=$('qval').value=fromDemo.quality
+ method=fromDemo.method
+ if(fromDemo.photo)$('photoName').textContent='Ảnh từ demo'
+ if(fromDemo.logo)$('logoName').textContent='Logo từ demo'
+}
+run()
+</script>
+</body>
+</html>
