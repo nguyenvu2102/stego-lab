@@ -1,0 +1,9 @@
+image,payload_bytes,status
+camera,10742,capacity_exceeded
+camera,10741,exact
+brick,6976,capacity_exceeded
+brick,6975,exact
+grass,21289,capacity_exceeded
+grass,21288,exact
+gravel,18070,capacity_exceeded
+gravel,18069,exact
